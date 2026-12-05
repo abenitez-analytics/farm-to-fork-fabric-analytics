@@ -1,8 +1,7 @@
 """
-Taylor Farms Portfolio Project — Synthetic Data Generator
 ============================================================
 Generates a full set of dimension and fact tables (as CSVs) matching the
-star schema we designed: DimDate, DimFarm, DimProduct, DimDistributionCenter,
+star schema designed: DimDate, DimFarm, DimProduct, DimDistributionCenter,
 DimCustomer, DimTruck, and the facts FactHarvestLot, FactProductionBatch,
 FactShipment, FactSensorReading, FactQualityEvent, FactSales.
 
@@ -12,12 +11,8 @@ Design principles baked into the generation logic:
     sensor readings) is preserved so traceability queries actually work.
   - Deliberately imperfect data: ~5% of shipments get an injected cold
     chain breach, and waste is correlated with how close to expiry a
-    product was when sold. A dataset that's too clean makes for a boring,
-    unconvincing demo — real operations have variance and failure.
-  - Reproducibility: a fixed random seed means you get the same dataset
-    every time you run this, which matters once you start building
-    Notebooks and DAX measures against it — you don't want the numbers
-    shifting under you while you're building reports.
+    product was when sold. Real operations have variance and failure.
+  - Notebooks and DAX measures against it.
 """
 
 import pandas as pd
@@ -27,8 +22,7 @@ from datetime import datetime, timedelta
 import random
 import os
 
-# ----------------------------------------------------------------------
-# STEP 0: Setup
+
 # ----------------------------------------------------------------------
 # A fixed seed means every run of this script produces identical output.
 # random and numpy each have their own random generators, so both need
@@ -62,12 +56,11 @@ def date_key(dt):
     return int(dt.strftime("%Y%m%d"))
 
 
-# ----------------------------------------------------------------------
-# STEP 1: DimDate
+# DimDate
 # ----------------------------------------------------------------------
 # One row per calendar day in our range. This is the standard "date spine"
 # every fact table joins to for time intelligence (YoY, rolling averages,
-# weekday patterns) in DAX later.
+# weekday patterns) in DAX.
 print("Generating DimDate...")
 # The date spine runs 90 days PAST the last harvest date. Production,
 # shipping, delivery, sensor readings and quality events all happen days
@@ -90,8 +83,7 @@ dim_date = pd.DataFrame({
 dim_date.to_csv(f"{OUTPUT_DIR}/DimDate.csv", index=False)
 
 
-# ----------------------------------------------------------------------
-# STEP 2: DimFarm
+# DimFarm
 # ----------------------------------------------------------------------
 # 15 fictional farms spread across real fresh-produce growing regions.
 # Using real regions (Salinas Valley, Yuma, Central Mexico) keeps the
@@ -119,8 +111,7 @@ dim_farm = pd.DataFrame(farms)
 dim_farm.to_csv(f"{OUTPUT_DIR}/DimFarm.csv", index=False)
 
 
-# ----------------------------------------------------------------------
-# STEP 3: DimProduct
+# DimProduct
 # ----------------------------------------------------------------------
 # ShelfLifeDays and the safe temperature range (MinTempF/MaxTempF) are the
 # two columns that matter most downstream — ShelfLifeDays drives the
@@ -154,8 +145,7 @@ dim_product = pd.DataFrame(products)
 dim_product.to_csv(f"{OUTPUT_DIR}/DimProduct.csv", index=False)
 
 
-# ----------------------------------------------------------------------
-# STEP 4: DimDistributionCenter, DimCustomer, DimTruck
+# DimDistributionCenter, DimCustomer, DimTruck
 # ----------------------------------------------------------------------
 print("Generating DimDistributionCenter, DimCustomer, DimTruck...")
 
@@ -183,8 +173,7 @@ dim_truck = pd.DataFrame([
 dim_truck.to_csv(f"{OUTPUT_DIR}/DimTruck.csv", index=False)
 
 
-# ----------------------------------------------------------------------
-# STEP 5: FactHarvestLot
+# FactHarvestLot
 # ----------------------------------------------------------------------
 # The start of the traceability chain. Each lot is tied to one farm and
 # one product, harvested on a random date, with a realistic weight range.
@@ -208,8 +197,7 @@ fact_harvest_lot["QuantityHarvestedLbs"] = fact_harvest_lot["QuantityHarvestedLb
 fact_harvest_lot.to_csv(f"{OUTPUT_DIR}/FactHarvestLot.csv", index=False)
 
 
-# ----------------------------------------------------------------------
-# STEP 6: FactProductionBatch
+# FactProductionBatch
 # ----------------------------------------------------------------------
 # Each lot becomes 1-3 production batches (a lot might be split across
 # multiple packaging runs). ProductionDateKey is always on or shortly
@@ -242,8 +230,7 @@ fact_production_batch = pd.DataFrame(production_batches)
 fact_production_batch.to_csv(f"{OUTPUT_DIR}/FactProductionBatch.csv", index=False)
 
 
-# ----------------------------------------------------------------------
-# STEP 7: FactShipment + FactSensorReading (built together)
+# FactShipment + FactSensorReading (built together)
 # ----------------------------------------------------------------------
 # Each batch ships out as 1-2 shipments. For every shipment we simulate a
 # small trip's worth of sensor readings (one every ~4 hours of transit),
@@ -323,8 +310,7 @@ fact_shipment.to_csv(f"{OUTPUT_DIR}/FactShipment.csv", index=False)
 fact_sensor_reading.to_csv(f"{OUTPUT_DIR}/FactSensorReading.csv", index=False)
 
 
-# ----------------------------------------------------------------------
-# STEP 8: FactQualityEvent
+# FactQualityEvent
 # ----------------------------------------------------------------------
 # Sparse on purpose — 15 events across the whole 2-year dataset. Each is
 # tied to a specific lot (so the traceability join path is real) and has
@@ -356,8 +342,7 @@ fact_quality_event = pd.DataFrame(quality_events)
 fact_quality_event.to_csv(f"{OUTPUT_DIR}/FactQualityEvent.csv", index=False)
 
 
-# ----------------------------------------------------------------------
-# STEP 9: FactSales
+# FactSales
 # ----------------------------------------------------------------------
 # UnitsDiscarded is the key correlated column: the closer the sale date
 # is to the product's shelf-life limit, the higher the discard rate. This
@@ -398,8 +383,7 @@ fact_sales = pd.DataFrame(sales)
 fact_sales.to_csv(f"{OUTPUT_DIR}/FactSales.csv", index=False)
 
 
-# ----------------------------------------------------------------------
-# STEP 10: Summary
+# Summary
 # ----------------------------------------------------------------------
 print("\nDone. Row counts:")
 for name, df in [
