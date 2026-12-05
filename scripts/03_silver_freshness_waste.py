@@ -1,12 +1,4 @@
-# ============================================================
-# Taylor Farms Portfolio Project
-# Notebook 03 — Silver: Freshness at Delivery + Sales/Waste
-# ============================================================
-# HOW TO USE IN FABRIC
-#   1. Run notebooks 01 and 02 FIRST (this one reads silver.lot_genealogy).
-#   2. New notebook, attach "fresh_lakehouse" as the default Lakehouse.
-#   3. Paste each "# %%" block into its own cell and run in order.
-#
+
 # WHAT IT BUILDS
 #   silver.shipment_freshness  one row per shipment: how fresh was the
 #                              product when it reached the customer?
@@ -22,7 +14,7 @@
 # ============================================================
 
 
-# %% Cell 1 — Imports and configuration
+# Imports and configuration
 from pyspark.sql import functions as F
 
 SOURCE_SCHEMA = "dbo"
@@ -40,7 +32,7 @@ def key_to_date(column_name):
     return F.to_date(F.col(column_name).cast("string"), "yyyyMMdd")
 
 
-# %% Cell 2 — Load the inputs
+# Load the inputs
 genealogy = spark.table(f"{SILVER_SCHEMA}.lot_genealogy")      # from notebook 01
 sales     = spark.table(f"{SOURCE_SCHEMA}.factsales")
 products  = spark.table(f"{SOURCE_SCHEMA}.dimproduct")
@@ -50,7 +42,7 @@ print(f"genealogy: {genealogy.count():>7,}")
 print(f"sales    : {sales.count():>7,}")
 
 
-# %% Cell 3 — Freshness at delivery, per shipment
+# Freshness at delivery, per shipment
 # DaysRemainingAtDelivery = shelf life minus the days the product spent
 #   getting to the customer (DaysHarvestToDelivery came from notebook 01).
 # FreshnessAtDelivery = 1 - days / shelfLife, floored at 0 so a product
@@ -79,7 +71,7 @@ freshness = (
 freshness.show(5, truncate=False)
 
 
-# %% Cell 4 — Quality checks on freshness (the notebook stops if any fail)
+# Quality checks on freshness (the notebook stops if any fail)
 n_fresh = freshness.count()
 n_gen   = genealogy.count()
 
@@ -100,7 +92,7 @@ assert bad_fresh == 0, f"{bad_fresh} shipments have freshness outside 0-1 or NUL
 print(f"Freshness checks passed ({n_fresh:,} shipments).")
 
 
-# %% Cell 5 — Sales enriched with product, customer and waste
+# Sales enriched with product, customer and waste
 # Left joins again, so an order line with a bad key stays visible as a NULL
 # we can catch, instead of vanishing.
 # WastePct = units discarded as a share of units ordered (0 if nothing ordered,
@@ -156,7 +148,7 @@ assert negatives == 0, f"{negatives} lines have negative quantities or revenue"
 print(f"Sales checks passed ({n_sales_out:,} order lines).")
 
 
-# %% Cell 6 — Write both Silver tables
+# Write both Silver tables
 spark.sql(f"CREATE SCHEMA IF NOT EXISTS {SILVER_SCHEMA}")
 
 for df, name in [(freshness, "shipment_freshness"), (sales_waste, "sales_waste")]:
@@ -170,7 +162,7 @@ for df, name in [(freshness, "shipment_freshness"), (sales_waste, "sales_waste")
     print(f"Wrote {SILVER_SCHEMA}.{name}")
 
 
-# %% Cell 7 — See the result: freshness and waste side by side, by category
+# See the result: freshness and waste side by side, by category
 # Freshness is weighted by UNITS shipped (a 3,000-unit shipment should count
 # more than a 300-unit one): sum(freshness * units) / sum(units).
 print("Share of shipments in each freshness band:")
