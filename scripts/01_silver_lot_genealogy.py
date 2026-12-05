@@ -1,14 +1,4 @@
-# ============================================================
-# Taylor Farms Portfolio Project
-# Notebook 01 — Silver: Lot Genealogy (farm-to-fork traceability)
-# ============================================================
-# HOW TO USE IN FABRIC
-#   1. Open a new Notebook in your workspace and attach the
-#      "fresh_lakehouse" Lakehouse as the default Lakehouse (left panel).
-#   2. Each block below starts with "# %%". Paste each block into its
-#      OWN notebook cell, in order, and run them one at a time.
-#   3. Language must be PySpark (Python).
-#
+
 # WHAT IT BUILDS
 #   silver.lot_genealogy: ONE row per shipment, carrying everything
 #   upstream of it (batch -> lot -> farm -> product) and downstream
@@ -18,7 +8,7 @@
 # ============================================================
 
 
-# %% Cell 1 — Imports and configuration
+# Imports and configuration
 # "functions as F" gives us column functions (col, to_date, datediff...).
 from pyspark.sql import functions as F
 
@@ -32,7 +22,7 @@ def read_bronze(table_name):
     return spark.table(f"{SOURCE_SCHEMA}.{table_name}")
 
 
-# %% Cell 2 — Load the tables we need
+# Load the tables we need
 # A DataFrame is a lazy description of the data. Nothing is read until
 # we run an action (show, count, write), so loading all of these is cheap.
 lots       = read_bronze("factharvestlot")
@@ -50,14 +40,14 @@ for name, df in [("lots", lots), ("batches", batches), ("shipments", shipments)]
     print(f"{name:10s} {df.count():>7,} rows")
 
 
-# %% Cell 3 — Helper: turn an integer date key into a real date
+# Helper: turn an integer date key into a real date
 # Our date keys look like 20240115 (an integer). We cast to string first
 # and then parse it with the pattern yyyyMMdd to get a proper DATE.
 def key_to_date(column_name):
     return F.to_date(F.col(column_name).cast("string"), "yyyyMMdd")
 
 
-# %% Cell 4 — Build the genealogy by joining along the traceability chain
+# Build the genealogy by joining along the traceability chain
 # Start from SHIPMENTS (the grain we want: one row per shipment) and walk
 # backwards: shipment -> batch -> lot -> farm/product, and sideways to
 # customer / DC / truck.
@@ -123,7 +113,7 @@ genealogy = (
 genealogy.printSchema()
 
 
-# %% Cell 5 — Data quality checks (the notebook STOPS if any fail)
+# Data quality checks (the notebook STOPS if any fail)
 # Each check compares a number against what it must be. "assert" raises
 # an error with our message when the condition is False, which halts the
 # notebook, so bad data never reaches the Silver table.
@@ -164,7 +154,7 @@ assert negative_days == 0, f"{negative_days} shipments delivered before harvest"
 print(f"All quality checks passed ({total_rows:,} shipments).")
 
 
-# %% Cell 6 — Write the Silver table
+# Write the Silver table
 # CREATE SCHEMA keeps Silver separate from the raw Bronze tables inside
 # the same Lakehouse. mode("overwrite") replaces the table on each run,
 # so the notebook is safe to re-run (idempotent). overwriteSchema lets the
@@ -182,7 +172,7 @@ spark.sql(f"CREATE SCHEMA IF NOT EXISTS {SILVER_SCHEMA}")
 print(f"Wrote {SILVER_SCHEMA}.lot_genealogy")
 
 
-# %% Cell 7 — Prove it works: simulate a recall trace
+# Prove it works: simulate a recall trace
 # Pick the quality event with the most units affected, then ask the
 # question a food-safety team asks: "where did this lot go?"
 # Before Silver, this took a 6-table join. Now it's one filter.
