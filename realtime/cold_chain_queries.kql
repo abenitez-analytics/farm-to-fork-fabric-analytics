@@ -1,18 +1,10 @@
 // ============================================================
-// Taylor Farms Portfolio Project — Real-Time Cold Chain Queries (v2)
-// Run these in the KQL database (Eventhouse -> KQL database -> KQL
-// queryset). IMPORTANT: Kusto treats a BLANK LINE as the end of a
-// query. So run ONE query at a time, select ALL of its lines, press
-// Run, and never put a blank line inside a query.
-//
-// ASSUMPTION: your table is LiveSensorReadings. If you named it
-// differently in the Eventstream destination, find/replace the name.
 // Business rule (same as DimProduct): safe range is 33-41 °F.
 // ============================================================
 
 
 // ------------------------------------------------------------
-// STEP 0 — Create a typed view of the table (run ONCE)
+// — Create a typed view of the table
 // ------------------------------------------------------------
 // Eventstream stored TimestampUTC as a string. Rather than touch the
 // raw table, we create a stored function that returns the same rows
@@ -27,7 +19,7 @@
 
 
 // ------------------------------------------------------------
-// QUERY 1 — Sanity check: what did we actually ingest?
+// — Sanity check: what did we actually ingest?
 // ------------------------------------------------------------
 // Row count, number of trucks, first and last reading time.
 SensorReadingsTyped()
@@ -39,7 +31,7 @@ SensorReadingsTyped()
 
 
 // ------------------------------------------------------------
-// QUERY 2 — Confirm the types of the typed view
+// — Confirm the types of the typed view
 // ------------------------------------------------------------
 // EventTime should now say "datetime".
 SensorReadingsTyped()
@@ -47,7 +39,7 @@ SensorReadingsTyped()
 
 
 // ------------------------------------------------------------
-// QUERY 3 — Latest reading per truck (the "live status board")
+// — Latest reading per truck (the "live status board")
 // ------------------------------------------------------------
 // arg_max(EventTime, *) keeps, for each TruckID, the one row with the
 // newest EventTime ("*" = keep all the other columns from that row).
@@ -60,7 +52,7 @@ SensorReadingsTyped()
 
 
 // ------------------------------------------------------------
-// QUERY 4 — Every individual out-of-range reading
+// — Every individual out-of-range reading
 // ------------------------------------------------------------
 SensorReadingsTyped()
 | where TempF > 41.0 or TempF < 33.0
@@ -69,7 +61,7 @@ SensorReadingsTyped()
 
 
 // ------------------------------------------------------------
-// QUERY 5 — Breach EPISODES per truck (not readings)
+// — Breach EPISODES per truck (not readings)
 // ------------------------------------------------------------
 // An episode = one continuous run of out-of-range readings on one
 // truck (one incident). We count an episode only at its START: a
@@ -90,7 +82,7 @@ SensorReadingsTyped()
 
 
 // ------------------------------------------------------------
-// QUERY 6 — Cold chain compliance % (real-time version of the KPI)
+// — Cold chain compliance % (real-time version of the KPI)
 // ------------------------------------------------------------
 // Returns ONE column so a Stat tile shows the percentage, not a count.
 // countif(condition) counts only the rows meeting the condition.
@@ -101,7 +93,7 @@ SensorReadingsTyped()
 
 
 // ------------------------------------------------------------
-// QUERY 7 — Temperature over time, last 10 minutes (live chart)
+// — Temperature over time, last 10 minutes (live chart)
 // ------------------------------------------------------------
 // Select ALL lines and run; no blank lines inside the query.
 // toscalar(...) finds the newest reading time in the table, so the
@@ -116,7 +108,7 @@ SensorReadingsTyped()
 
 
 // ------------------------------------------------------------
-// QUERY 8 — Trucks in breach RIGHT NOW (latest reading only)
+// — Trucks in breach RIGHT NOW (latest reading only)
 // ------------------------------------------------------------
 // Empty result = every truck's most recent reading is in range.
 SensorReadingsTyped()
@@ -126,7 +118,7 @@ SensorReadingsTyped()
 
 
 // ------------------------------------------------------------
-// QUERY 9 — Alert query: SUSTAINED breaches in the last 2 minutes
+// — Alert query: SUSTAINED breaches in the last 2 minutes
 // ------------------------------------------------------------
 // Only meaningful while the producer is RUNNING (ago() uses the real
 // clock). One row per truck/shipment incident. The rule lives HERE, so
