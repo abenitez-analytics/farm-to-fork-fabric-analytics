@@ -1,12 +1,4 @@
-# ============================================================
-# Taylor Farms Portfolio Project
-# Notebook 02 — Silver: Cold Chain Compliance per Shipment
-# ============================================================
-# HOW TO USE IN FABRIC
-#   1. Run notebook 01 FIRST (this one reads silver.lot_genealogy).
-#   2. New notebook, attach "fresh_lakehouse" as the default Lakehouse.
-#   3. Paste each "# %%" block into its own cell and run in order.
-#
+
 # WHAT IT DOES
 #   The Bronze table factshipment has a stored flag,
 #   ColdChainCompliant. That flag is just a LABEL somebody (or some
@@ -24,14 +16,14 @@
 # ============================================================
 
 
-# %% Cell 1 — Imports and configuration
+# Imports and configuration
 from pyspark.sql import functions as F
 
 SOURCE_SCHEMA = "dbo"       # raw Bronze tables
 SILVER_SCHEMA = "silver"    # curated tables (notebook 01 created this schema)
 
 
-# %% Cell 2 — Load the inputs
+# Load the inputs
 readings  = spark.table(f"{SOURCE_SCHEMA}.factsensorreading")   # ~24,500 sensor pings
 shipments = spark.table(f"{SOURCE_SCHEMA}.factshipment")
 products  = spark.table(f"{SOURCE_SCHEMA}.dimproduct")          # holds MinTempF / MaxTempF
@@ -41,7 +33,7 @@ print(f"readings : {readings.count():>7,}")
 print(f"shipments: {shipments.count():>7,}")
 
 
-# %% Cell 3 — Each shipment's safe temperature range
+# Each shipment's safe temperature range
 # We do NOT hardcode 33-41 °F. Each shipment knows its ProductID (from the
 # genealogy table), and each product defines its own safe range in
 # dimproduct. A future product with a different range just works.
@@ -52,7 +44,7 @@ limits = (
 limits.show(5, truncate=False)
 
 
-# %% Cell 4 — The reusable calculation
+# The reusable calculation
 # Wrapped in a function so cell 7 can run the SAME logic on deliberately
 # corrupted flags to prove the check works.
 #   stored = a DataFrame with two columns: ShipmentKey, StoredCompliant
@@ -108,7 +100,7 @@ def build_shipment_cold_chain(stored):
     return result.withColumn("FlagMatches", F.col("ComputedStatus") == F.col("StoredStatus"))
 
 
-# %% Cell 5 — Reconcile the REAL stored flags
+# — Reconcile the REAL stored flags
 stored_real = shipments.select("ShipmentKey", F.col("ColdChainCompliant").alias("StoredCompliant"))
 cold_chain = build_shipment_cold_chain(stored_real).cache()   # cache: we reuse it several times
 
@@ -134,7 +126,7 @@ print("Disagreeing shipments (first 20):")
 )
 
 
-# %% Cell 6 — Write the Silver table
+#  Write the Silver table
 # This table is the single source of truth for cold chain compliance.
 # The Power BI measure Cold Chain Compliance % should be built on
 # ComputedStatus (from the sensors), not on the stored flag.
@@ -149,7 +141,7 @@ spark.sql(f"CREATE SCHEMA IF NOT EXISTS {SILVER_SCHEMA}")
 print(f"Wrote {SILVER_SCHEMA}.shipment_cold_chain")
 
 
-# %% Cell 7 — Prove the check works: inject 5 deliberate errors
+# Prove the check works: inject 5 deliberate errors
 # Our real data agrees 100%, so cell 5 shows no disagreements. To see
 # what a DISAGREEMENT looks like, we corrupt the flags of 5 shipments IN
 # MEMORY ONLY (nothing is written) and run the same function.
