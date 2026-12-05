@@ -2,26 +2,26 @@
 
 Synthetic data, inspired by a fresh-cut produce supply chain. Not production data.
 
-## 0. Prerequisites (check once)
+## Prerequisites (check once)
 - Fabric capacity: paid F2 or higher (or Power BI Premium P1+ with Fabric enabled).
 - A Fabric admin must have enabled: "Fabric data agent" tenant setting, the Copilot tenant switch,
   and cross-geo processing for AI if your capacity region requires it.
 - Read access to the Warehouse. If the "Data agent" item type is missing under + New item, one of these is the cause.
 
-## 1. Create the agent
+## Create the agent
 1. Workspace -> + New item -> **Data agent**. Name: `FarmToFork_Agent`.
-2. The OneLake catalog opens: select **Fresh_Food (Warehouse)** -> Add.
+2. The OneLake catalog opens: select (Warehouse)** -> Add.
 3. In the schema tree, tick ONLY these tables (a small, clear scope answers better than "everything"):
    `dbo.FactShipmentEnriched`, `dbo.LotGenealogy`, `dbo.FactQualityEvent`, `dbo.FactSales`,
    `dbo.DimFarm`, `dbo.DimProduct`, `dbo.DimDistributionCenter`, `dbo.DimCustomer`,
    `dbo.DimTruck`, `dbo.DimDate`.
    Leave out: FactShipment (replaced by FactShipmentEnriched), FactProductionBatch, FactHarvestLot, FactSensorReading.
 
-## 2. Agent instructions  (button: "Data agent instructions" -> paste everything between the lines)
+## Agent instructions 
 ------------------------------------------------------------------------------------------------
 You are the analytics assistant for a SYNTHETIC fresh-cut produce supply chain (farm -> production -> distribution center -> customer). All data is fictional and covers Jan 2024 to early 2026; 2026 is a partial year.
 
-## Definitions (always apply)
+## Definitions 
 - Cold chain BREACH: a shipment where at least one sensor reading was outside its product's safe temperature range (DimProduct.MinTempF / MaxTempF, normally 33-41 F). Use dbo.FactShipmentEnriched.ColdChainStatus ('Compliant', 'Breach', 'No Data'). Do NOT use the stored flag LotGenealogy.ColdChainCompliant for compliance results.
 - Compliance % = Compliant / (Compliant + Breach). Exclude 'No Data' from the denominator. Breach rate = Breach / (Compliant + Breach).
 - Freshness at delivery = share of shelf life left on arrival (1.0 just harvested, 0 expired). Averages must be weighted by QuantityShippedUnits. Bands: Excellent >= 0.85, Good >= 0.70, otherwise Fair.
@@ -45,7 +45,7 @@ You are the analytics assistant for a SYNTHETIC fresh-cut produce supply chain (
 - If a question is outside the data, say so plainly instead of guessing.
 ------------------------------------------------------------------------------------------------
 
-## 3. Data source instructions  (select the Warehouse -> Data source instructions)
+## Data source instructions  (select the Warehouse -> Data source instructions)
 ------------------------------------------------------------------------------------------------
 Tables and grain:
 - dbo.FactShipmentEnriched: one row per shipment. Keys: FarmKey, ProductKey, DCKey, TruckKey, CustomerKey, LotKey, ShipDateKey, DeliveryDateKey. Metrics: QuantityShippedUnits, ColdChainStatus, IsColdChainCompliant, PeakTempF, LowestTempF, OutOfRangeReadings, FreshnessAtDelivery, FreshnessBand, DaysHarvestToDelivery.
@@ -60,10 +60,10 @@ Query rules:
 - LotIDs look like 'LOT-000354'; ShipmentIDs like 'SHIP-000292'.
 ------------------------------------------------------------------------------------------------
 
-## 4. Example queries  (button: "Example queries" -> add question + SQL pairs)
-Run each SQL in the Warehouse SQL editor FIRST and compare with the expected result, then paste it.
+## Example queries  (button: "Example queries" -> add question + SQL pairs)
+We run each SQL in the Warehouse SQL editor first and compare with the expected result, then paste it.
 
-### 4.1 "What is the overall cold chain compliance?"
+### "What is the overall cold chain compliance?"
 ```sql
 SELECT CAST(100.0 * SUM(CASE WHEN ColdChainStatus = 'Compliant' THEN 1 ELSE 0 END)
        / NULLIF(SUM(CASE WHEN ColdChainStatus IN ('Compliant','Breach') THEN 1 ELSE 0 END), 0)
@@ -72,7 +72,7 @@ FROM dbo.FactShipmentEnriched;
 ```
 Expected: 95.64
 
-### 4.2 "Breach rate by distribution center in 2025"
+### "Breach rate by distribution center in 2025"
 ```sql
 SELECT dc.DCName,
        COUNT(*) AS Shipments,
@@ -89,7 +89,7 @@ ORDER BY BreachRatePct DESC;
 ```
 Expected: Dallas 5.47, Phoenix 4.88, Atlanta 4.43, Allentown 4.09, Salinas 3.91, Chicago 3.28 (matches page 2).
 
-### 4.3 "Which customers received lot LOT-000354?"
+### "Which customers received lot LOT-000354?"
 ```sql
 SELECT LotID, ShipmentID, DeliveryDate, CustomerName, DCName, QuantityShippedUnits
 FROM dbo.LotGenealogy
@@ -98,7 +98,7 @@ ORDER BY DeliveryDate;
 ```
 Expected: 3 rows, 4,326 units in total.
 
-### 4.4 "Average hours to trace by event type"
+### "Average hours to trace by event type"
 ```sql
 SELECT EventType,
        COUNT(*) AS Events,
@@ -109,7 +109,7 @@ ORDER BY AvgHoursToTrace DESC;
 ```
 Expected: Internal QA Hold 36.50 (2), Customer Complaint 19.00 (12), Recall 1.00 (1).
 
-### 4.5 "Top 5 farms by breach rate (at least 100 shipments)"
+### "Top 5 farms by breach rate (at least 100 shipments)"
 ```sql
 SELECT TOP 5 f.FarmName,
        COUNT(*) AS Shipments,
@@ -125,7 +125,7 @@ ORDER BY BreachRatePct DESC;
 ```
 Expected: Henderson 5.69 (439), Robinson 5.66 (424), Walker 5.57 (449), Fowler 5.25 (438), Rhodes 5.21 (365).
 
-### 4.6 "Waste percentage by product category"
+### "Waste percentage by product category"
 ```sql
 SELECT p.Category,
        SUM(f.UnitsDiscarded) AS UnitsDiscarded,
@@ -138,7 +138,7 @@ ORDER BY WastePct DESC;
 ```
 Expected: Value-Added 9.52, Salad Blends 9.37, Whole Produce 9.34 (overall 9.39).
 
-### 4.7 "Average freshness at delivery by category"
+### "Average freshness at delivery by category"
 ```sql
 SELECT p.Category,
        CAST(SUM(s.FreshnessAtDelivery * s.QuantityShippedUnits) * 1.0
@@ -150,7 +150,7 @@ ORDER BY AvgFreshnessAtDelivery DESC;
 ```
 Expected: Whole Produce 0.8653, Salad Blends 0.8270, Value-Added 0.8069.
 
-### 4.8 "Revenue by channel"
+### "Revenue by channel"
 ```sql
 SELECT c.ChannelType, CAST(SUM(f.Revenue) AS DECIMAL(14,2)) AS Revenue
 FROM dbo.FactSales AS f
@@ -160,7 +160,7 @@ ORDER BY Revenue DESC;
 ```
 Expected: Retail about 6,738,684; Foodservice about 3,943,999 (total 10,682,683.26).
 
-## 5. Test questions (ask each in the agent chat; compare with the report)
+## Test questions (ask each in the agent chat; compare with the report)
 | Question | Expected |
 |---|---|
 | How many shipments had a cold chain breach? | 260 of 5,965 (4.36%) |
@@ -172,12 +172,3 @@ Expected: Retail about 6,738,684; Foodservice about 3,943,999 (total 10,682,683.
 | Which farm has the highest waste percentage? | Not available: sales are not linked to farms. The agent should say so. |
 | Does fresher product cause less waste? | No causal claim; shows both side by side if asked. |
 | What is the latest temperature of truck TRK-017? | Not in this source (sensor readings are not selected): it should say so. |
-
-## 6. Iterate, then publish
-1. Ask the test questions. For any wrong answer, fix the cause in this order: data source instructions -> example query -> table selection. Re-ask.
-2. Keep a log of what failed and what fixed it for the README ("How I tuned the agent").
-3. When 8 of 9 behave, choose **Publish**, then add a short description. Share only with people who also have read access to the Warehouse.
-
-## 7. Later additions (iteration 2)
-- Add the Eventhouse KQL database as a second source so it can answer "what is the latest temperature of TRK-017?" (live data). Give it its own data source instructions (function SensorReadingsTyped, columns, 33-41 F range).
-- Semantic model as a source: it reads measures such as Cold Chain Compliance %, but example queries are not supported there. Its behaviour is controlled through Prep for AI on the model (AI instructions, verified answers), and the docs mention size limits on columns and measures, so check that before adding.
