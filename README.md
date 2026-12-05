@@ -41,8 +41,7 @@ flowchart LR
 
 **Report pages**
 
-![Executive overview](docs/images/report_page1_executive_overview.png)
-![Cold chain](docs/images/report_page2_cold_chain.png)
+Executive overview Cold chain Traceability and quality
 
 Page 3 covers traceability and quality: quality events, time to trace against a 24-hour target, and a click-through forward trace from a lot to every shipment, customer and distribution center it reached.
 
@@ -56,7 +55,7 @@ Page 3 covers traceability and quality: quality events, time to trace against a 
 - **Freshness at delivery averages 84.0**, weighted by units shipped so small shipments cannot swing the score
 - **Recall speed misses its target**: 15 quality events and 1 recall, with only **73.3%** traced within the 24-hour target
 
-![Validation](docs/images/ai_layer_validation.png)
+Validation
 
 ## Core DAX Measures Implemented:
 
