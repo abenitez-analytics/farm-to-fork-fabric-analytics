@@ -1,0 +1,89 @@
+// ============================================================
+// Taylor Farms Portfolio Project
+// 09 — Measures for the Traceability & Quality page (page 3)
+//
+// BEFORE YOU ADD THESE: add the table dbo.LotGenealogy to the semantic model
+// (Edit tables) and create ONE relationship:
+//     LotGenealogy[LotKey]  ->  FactHarvestLot[LotKey]     many-to-one, single direction
+// Why it is safe: LotGenealogy is only on the "many" end and has no other links,
+// so there is still exactly one filter path to every table (no ambiguity).
+// Why it helps: selecting a lot on FactHarvestLot[LotID] (e.g. by clicking a row in the
+// events table) now filters the lot's trace rows in LotGenealogy.
+// ============================================================
+
+
+// ---- Home table: FactQualityEvent ----------------------------
+// (Quality Events, Recall Events, Avg Time to Trace (hrs), Units Affected are in 06.)
+
+// Slowest trace among the events in the current filter. Format: Whole number.
+Max Time to Trace (hrs) =
+MAXX (
+    FactQualityEvent,
+    DATEDIFF ( FactQualityEvent[RecallTriggerTimestamp], FactQualityEvent[LotFullyTracedTimestamp], HOUR )
+)
+
+// Traceback target, in hours. ILLUSTRATIVE for this synthetic project: change it here
+// and everything that uses it follows.
+Trace Target (hrs) = 24
+
+// Share of events whose lot was fully traced within the target.
+// FILTER keeps only events with (hours <= target); COUNTROWS counts them.
+// Format: Percentage, 1 decimal.
+Traced Within Target % =
+DIVIDE (
+    COUNTROWS (
+        FILTER (
+            FactQualityEvent,
+            DATEDIFF ( FactQualityEvent[RecallTriggerTimestamp], FactQualityEvent[LotFullyTracedTimestamp], HOUR )
+                <= [Trace Target (hrs)]
+        )
+    ),
+    [Quality Events]
+)
+
+// Units that actually shipped from the lots involved in the events, taken from the
+// genealogy table. TREATAS says: "treat the lots found in FactQualityEvent as a filter on
+// LotGenealogy[LotKey]". Works at any level (total, per year, per event row).
+// Format: Whole number with thousands separator.
+Units Traced (Shipped) =
+CALCULATE (
+    SUM ( LotGenealogy[QuantityShippedUnits] ),
+    TREATAS ( VALUES ( FactQualityEvent[LotKey] ), LotGenealogy[LotKey] )
+)
+
+// Reported units affected vs what the genealogy can trace. Below 100% means the event
+// record claims more units than the lot ever shipped. Format: Percentage, 1 decimal.
+Reported vs Traced Units % = DIVIDE ( [Units Traced (Shipped)], [Units Affected] )
+
+// How many events report MORE affected units than the lot shipped. For each event row,
+// CALCULATE (context transition) computes that event's shipped units and FILTER compares.
+Events Over Shipped Units =
+COUNTROWS (
+    FILTER (
+        FactQualityEvent,
+        FactQualityEvent[UnitsAffected]
+            > CALCULATE (
+                SUM ( LotGenealogy[QuantityShippedUnits] ),
+                TREATAS ( VALUES ( FactQualityEvent[LotKey] ), LotGenealogy[LotKey] )
+            )
+    )
+)
+
+
+// ---- Home table: LotGenealogy --------------------------------
+
+Traced Shipments = DISTINCTCOUNT ( LotGenealogy[ShipmentID] )
+Customers Reached = DISTINCTCOUNT ( LotGenealogy[CustomerID] )
+DCs Reached = DISTINCTCOUNT ( LotGenealogy[DCID] )
+Units in Trace = SUM ( LotGenealogy[QuantityShippedUnits] )
+
+// Dynamic title for the trace section: use it in the visual title (fx button).
+// SELECTEDVALUE returns the lot only when exactly one lot is selected.
+Trace Title =
+"Forward trace: " & SELECTEDVALUE ( LotGenealogy[LotID], "select an event above" )
+
+// 1 only when exactly ONE lot is in scope, otherwise 0. Use it as a visual-level filter
+// ("is 1") on the trace table so it stays empty until an event is selected.
+// ALLSELECTED removes the table's own row filters but keeps outside selections.
+Trace Active =
+IF ( CALCULATE ( DISTINCTCOUNT ( LotGenealogy[LotID] ), ALLSELECTED ( LotGenealogy ) ) = 1, 1, 0 )

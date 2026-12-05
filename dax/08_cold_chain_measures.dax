@@ -1,0 +1,64 @@
+// ============================================================
+// Taylor Farms Portfolio Project
+// 08 — Measures for the Cold Chain page (page 2)
+// Home table for all of them: FactShipmentEnriched
+// ============================================================
+
+// Shipping volume that travelled in shipments with a breach: the product "exposed".
+// Format: Whole number with thousands separator.
+Units in Breach Shipments =
+CALCULATE ( [Units Shipped], FactShipmentEnriched[ColdChainStatus] = "Breach" )
+
+// Highest temperature recorded among the shipments in the current filter.
+// Format: Decimal, 1 place.
+Worst Peak Temp (F) = MAX ( FactShipmentEnriched[PeakTempF] )
+
+// HOW FAR outside the safe range a breach went, in degrees F.
+// For every BREACH shipment: the larger of (peak - product max) and (product min - lowest),
+// never below 0. RELATED reads the product's own limits through the relationship to DimProduct.
+// AVERAGEX averages that per-shipment value. Format: Decimal, 1 place.
+Avg Excursion (F) =
+AVERAGEX (
+    FILTER ( FactShipmentEnriched, FactShipmentEnriched[ColdChainStatus] = "Breach" ),
+    VAR _over  = FactShipmentEnriched[PeakTempF]   - RELATED ( DimProduct[MaxTempF] )
+    VAR _under = RELATED ( DimProduct[MinTempF] ) - FactShipmentEnriched[LowestTempF]
+    RETURN MAX ( MAX ( _over, _under ), 0 )
+)
+
+// Share of ALL breaches that happened in the current selection; useful for tooltips.
+// ALL() removes the filters on the fact so the denominator is every breach.
+// Format: Percentage, 1 decimal.
+Share of All Breaches =
+DIVIDE ( [Breach Shipments], CALCULATE ( [Breach Shipments], ALL ( FactShipmentEnriched ) ) )
+
+// Breach rate of the ENTIRE selection (all trucks, DCs...) ignoring the DC/truck/farm
+// breakdown on a visual: a benchmark line for charts. Format: Percentage, 2 decimals.
+Breach Rate % (Overall) =
+CALCULATE (
+    [Breach Rate %],
+    ALL ( DimDistributionCenter ), ALL ( DimTruck ), ALL ( DimFarm )
+)
+
+// Shows an "attention" flag text in tables when a row is clearly above the benchmark.
+// Needs a meaningful sample (>= 100 shipments), otherwise "Small sample".
+Breach Flag =
+VAR _n = [Total Shipments]
+VAR _r = [Breach Rate %]
+VAR _b = [Breach Rate % (Overall)]
+RETURN
+    SWITCH (
+        TRUE (),
+        _n < 100, "Small sample",
+        _r >= _b * 1.5, "Investigate",
+        _r >= _b * 1.2, "Watch",
+        "Normal"
+    )
+
+// Flat benchmark for a chart whose X-axis is DATE.
+// ALLSELECTED(DimDate) removes the per-day filter created by the axis, but keeps what the
+// viewer selected in slicers (e.g. Year = 2025). Result: one constant value for the whole
+// line = the breach rate of the selected period. (Breach Rate % (Overall) is for charts
+// broken down by DC / truck / farm, where it stays flat; on a date axis it would not.)
+// Format: Percentage, 2 decimals.
+Breach Rate % (Period) =
+CALCULATE ( [Breach Rate %], ALLSELECTED ( DimDate ) )

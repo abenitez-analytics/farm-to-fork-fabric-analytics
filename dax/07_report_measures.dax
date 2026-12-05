@@ -1,0 +1,55 @@
+// ============================================================
+// Taylor Farms Portfolio Project
+// 07 — Extra measures for the report (KPI context, targets, colours)
+// Add AFTER 06_measures.dax. One measure at a time, on the home table shown.
+// ============================================================
+
+// ---- Home table: FactShipmentEnriched ------------------------
+
+// A business target. ILLUSTRATIVE (synthetic project): change it in one place
+// and every card, colour and chart that uses it follows. Format: Percentage, 0 decimals.
+Compliance Target = 0.95
+
+// Percentage points above (+) or below (-) the target. Format: Decimal, 2 places.
+Compliance vs Target (pp) = ( [Cold Chain Compliance %] - [Compliance Target] ) * 100
+
+// Same measure, one year earlier. SAMEPERIODLASTYEAR shifts the date filter by 1 year.
+Compliance % PY =
+CALCULATE ( [Cold Chain Compliance %], SAMEPERIODLASTYEAR ( DimDate[Date] ) )
+
+// Year-over-year change in percentage points. Only shown when exactly ONE year is
+// selected: with several years the "prior period" would be a partial, misleading
+// overlap, so we return BLANK instead of a wrong number. Format: Decimal, 2 places.
+Compliance YoY (pp) =
+IF (
+    HASONEVALUE ( DimDate[Year] ) && NOT ISBLANK ( [Compliance % PY] ),
+    ( [Cold Chain Compliance %] - [Compliance % PY] ) * 100
+)
+
+// Colour for conditional formatting ("Field value" option): green at/above the target,
+// amber within 2 points below it, red otherwise.
+Compliance Status Color =
+VAR _c = [Cold Chain Compliance %]
+RETURN
+    SWITCH (
+        TRUE (),
+        ISBLANK ( _c ), "#9AA5A0",
+        _c >= [Compliance Target], "#2E7D4F",
+        _c >= [Compliance Target] - 0.02, "#E0A100",
+        "#C0392B"
+    )
+
+// Text for the report header: "2025" when one year is selected, otherwise the full range.
+Selected Period = SELECTEDVALUE ( DimDate[Year], "2024 – 2025" ) & ""
+
+// ---- Home table: FactSales -----------------------------------
+
+Total Revenue PY =
+CALCULATE ( [Total Revenue], SAMEPERIODLASTYEAR ( DimDate[Date] ) )
+
+// Format: Percentage, 1 decimal. Same single-year guard as above.
+Revenue YoY % =
+IF (
+    HASONEVALUE ( DimDate[Year] ) && NOT ISBLANK ( [Total Revenue PY] ),
+    DIVIDE ( [Total Revenue] - [Total Revenue PY], [Total Revenue PY] )
+)

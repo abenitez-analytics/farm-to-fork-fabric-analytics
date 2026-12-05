@@ -1,1 +1,222 @@
+// ============================================================
+// Taylor Farms Portfolio Project
+// 06 — Semantic model blueprint + DAX measures
+// ============================================================
+// HOW TO USE
+//   Create each measure in the model: select its home table, click
+//   "New measure", paste ONE measure (name = expression), press Enter.
+//   The home table is listed above each measure. We cannot use a separate
+//   "_Measures" table, because Direct Lake models do not support
+//   calculated tables.
+//
+// TABLES IN THE MODEL (11)
+//   DimDate, DimFarm, DimProduct, DimDistributionCenter, DimCustomer, DimTruck,
+//   FactShipmentEnriched, FactSensorReading, FactQualityEvent, FactHarvestLot, FactSales
+//   NOT in the model: FactShipment (replaced by FactShipmentEnriched),
+//   FactProductionBatch, LotGenealogy (that one is for the Data Agent).
+//
+// RELATIONSHIPS (many side -> one side). All: many-to-one, single direction
+//   (the filter flows from the "one" side to the "many" side).
+//   FactShipmentEnriched[DeliveryDateKey]  -> DimDate[DateKey]                 ACTIVE
+//   FactShipmentEnriched[ShipDateKey]      -> DimDate[DateKey]                 inactive
+//   FactShipmentEnriched[FarmKey]          -> DimFarm[FarmKey]                 ACTIVE
+//   FactShipmentEnriched[ProductKey]       -> DimProduct[ProductKey]           ACTIVE
+//   FactShipmentEnriched[DCKey]            -> DimDistributionCenter[DCKey]     ACTIVE
+//   FactShipmentEnriched[CustomerKey]      -> DimCustomer[CustomerKey]         ACTIVE
+//   FactShipmentEnriched[TruckKey]         -> DimTruck[TruckKey]               ACTIVE
+//   FactSensorReading[ShipmentKey]         -> FactShipmentEnriched[ShipmentKey] ACTIVE
+//   FactSensorReading[ReadingDateKey]      -> DimDate[DateKey]                 inactive
+//   FactQualityEvent[LotKey]               -> FactHarvestLot[LotKey]           ACTIVE
+//   FactQualityEvent[EventDateKey]         -> DimDate[DateKey]                 ACTIVE
+//   FactHarvestLot[FarmKey]                -> DimFarm[FarmKey]                 ACTIVE
+//   FactHarvestLot[ProductKey]             -> DimProduct[ProductKey]           ACTIVE
+//   FactHarvestLot[HarvestDateKey]         -> DimDate[DateKey]                 inactive
+//   FactSales[DateKey]                     -> DimDate[DateKey]                 ACTIVE
+//   FactSales[CustomerKey]                 -> DimCustomer[CustomerKey]         ACTIVE
+//   FactSales[ProductKey]                  -> DimProduct[ProductKey]           ACTIVE
+//   WHY THREE ARE INACTIVE: if two active paths led from DimDate to the same
+//   table (e.g. directly AND through FactHarvestLot), Power BI could not
+//   know which filter to apply (an "ambiguous path"). Only one date
+//   relationship per fact is active; inactive ones can be switched on inside a
+//   measure with USERELATIONSHIP.
+// ============================================================
 
+
+// ------------------------------------------------------------
+// SHIPMENTS AND COLD CHAIN        Home table: FactShipmentEnriched
+// ------------------------------------------------------------
+
+// Counts the rows (shipments) in the current filter context.
+Total Shipments = COUNTROWS ( FactShipmentEnriched )
+
+// CALCULATE changes the filter context: "the same count, but only rows where
+// the sensors said Compliant". ColdChainStatus comes from notebook 02.
+Compliant Shipments =
+CALCULATE ( [Total Shipments], FactShipmentEnriched[ColdChainStatus] = "Compliant" )
+
+Breach Shipments =
+CALCULATE ( [Total Shipments], FactShipmentEnriched[ColdChainStatus] = "Breach" )
+
+// Shipments with no sensor data ("No Data") are neither pass nor fail, so
+// they are left out of the denominator. (None exist in our data today.)
+Shipments With Data = [Compliant Shipments] + [Breach Shipments]
+
+// DIVIDE returns BLANK instead of an error when the denominator is 0.
+// Format: Percentage, 2 decimals.
+// COALESCE turns a missing count (no rows matched) into 0, so "no breaches" shows as 0%, not as a gap.
+Cold Chain Compliance % = DIVIDE ( COALESCE ( [Compliant Shipments], 0 ), [Shipments With Data] )
+
+// Format: Percentage, 2 decimals.
+// COALESCE: with no breaches in the window, Breach Shipments is BLANK; without it the rate is BLANK too
+// and the point disappears from charts, which biases narrow selections upward.
+Breach Rate % = DIVIDE ( COALESCE ( [Breach Shipments], 0 ), [Shipments With Data] )
+
+// Rolling 7 days ending on the last date in the current context (so on a
+// daily chart, each point = that day and the 6 days before it). Uses the
+// ACTIVE relationship, i.e. the DELIVERY date. Format: Percentage, 2 decimals.
+// Small-sample guard: a 7-day window with fewer than 10 shipments is too thin to
+// be a "rate" (1 breach out of 2 shipments = 50%), so the point is left blank
+// instead of drawing a misleading spike. With all data a window holds ~60 shipments.
+Breach Rate % (7D) =
+VAR _window = DATESINPERIOD ( DimDate[Date], MAX ( DimDate[Date] ), -7, DAY )
+VAR _n      = CALCULATE ( [Shipments With Data], _window )
+RETURN
+    IF ( _n >= 10, CALCULATE ( [Breach Rate %], _window ) )
+
+// Format: Whole number with thousands separator.
+Units Shipped = SUM ( FactShipmentEnriched[QuantityShippedUnits] )
+
+
+// ------------------------------------------------------------
+// FRESHNESS                       Home table: FactShipmentEnriched
+// ------------------------------------------------------------
+
+// Weighted average: a 3,000-unit shipment counts more than a 300-unit one.
+// SUMX goes row by row (freshness x units), sums it, and we divide by total
+// units. Same logic as notebook 03. Format: Decimal, 4 places.
+Avg Freshness at Delivery =
+DIVIDE (
+    SUMX (
+        FactShipmentEnriched,
+        FactShipmentEnriched[FreshnessAtDelivery] * FactShipmentEnriched[QuantityShippedUnits]
+    ),
+    [Units Shipped]
+)
+
+// The same number on a 0-100 scale, easier to read on a KPI card.
+// Format: Decimal, 1 place.
+Freshness Index = [Avg Freshness at Delivery] * 100
+
+
+// ------------------------------------------------------------
+// SALES AND WASTE                 Home table: FactSales
+// ------------------------------------------------------------
+
+Units Ordered   = SUM ( FactSales[UnitsOrdered] )
+Units Discarded = SUM ( FactSales[UnitsDiscarded] )
+Total Revenue   = SUM ( FactSales[Revenue] )   // not "Revenue": a measure cannot share a name with a column in its own table
+
+// Share of ordered units that ended up discarded. Format: Percentage, 2 decimals.
+Waste % = DIVIDE ( [Units Discarded], [Units Ordered] )
+
+// SAMEPERIODLASTYEAR shifts the date filter back one year. It needs a proper
+// date column with no gaps, which DimDate[Date] is.
+Waste % PY = CALCULATE ( [Waste %], SAMEPERIODLASTYEAR ( DimDate[Date] ) )
+
+// Difference in PERCENTAGE POINTS (x100). BLANK when there is no prior year
+// (e.g. for 2024). Format: Decimal, 2 places; read it as "pp".
+YoY Waste Change (pp) =
+IF ( ISBLANK ( [Waste % PY] ), BLANK (), ( [Waste %] - [Waste % PY] ) * 100 )
+
+
+// ------------------------------------------------------------
+// TRACEABILITY                    Home table: FactQualityEvent
+// ------------------------------------------------------------
+
+Quality Events = COUNTROWS ( FactQualityEvent )
+
+Recall Events =
+CALCULATE ( [Quality Events], FactQualityEvent[EventType] = "Recall" )
+
+// AVERAGEX evaluates the DATEDIFF for each event, then averages the results.
+// Note: it averages ALL quality events (15). Only 1 is a Recall, so a
+// recall-only average would be a single number; do not over-read it.
+Avg Time to Trace (hrs) =
+AVERAGEX (
+    FactQualityEvent,
+    DATEDIFF ( FactQualityEvent[RecallTriggerTimestamp], FactQualityEvent[LotFullyTracedTimestamp], HOUR )
+)
+
+Units Affected = SUM ( FactQualityEvent[UnitsAffected] )
+
+
+// ------------------------------------------------------------
+// SENSORS                         Home table: FactSensorReading
+// ------------------------------------------------------------
+
+// IsBreach is a True/False column, so we compare it with TRUE().
+Breach Readings =
+CALCULATE ( COUNTROWS ( FactSensorReading ), FactSensorReading[IsBreach] = TRUE () )
+
+Max Temp Recorded (F) = MAX ( FactSensorReading[TempF] )
+
+
+// ============================================================
+// VERIFICATION QUERY
+// ============================================================
+// Open the semantic model's "DAX query view" (write DAX queries), paste this,
+// and run it. It returns ONE row with every measure at the whole-dataset
+// level (no filters). Compare each value with the expected one:
+//
+//   Total Shipments         5,965        Quality Events           15
+//   Compliant Shipments     5,705        Recall Events             1
+//   Breach Shipments          260        Avg Time to Trace (hrs)  20.13
+//   Cold Chain Compliance % 95.64%       Units Affected      117,144
+//   Breach Rate %            4.36%       Breach Readings         260
+//   Units Shipped       9,094,404        Max Temp Recorded (F)  53.0
+//   Avg Freshness (wtd)    0.8402        Units Ordered     3,405,836
+//   Freshness Index         84.0         Units Discarded     319,732
+//   Waste %                 9.39%        Revenue       10,682,683.26
+//
+//   Time-dependent checks (add a Year slicer, or use the queries below):
+//   Waste % for 2024 = 9.37%, for 2025 = 9.40%, YoY Waste Change (2025) = +0.03 pp
+//   Breach Rate % (7D) for the week ending 2025-06-30 = 3.12% (2 of 64 shipments)
+
+EVALUATE
+ROW (
+    "Total Shipments",        [Total Shipments],
+    "Compliant Shipments",    [Compliant Shipments],
+    "Breach Shipments",       [Breach Shipments],
+    "Compliance %",           [Cold Chain Compliance %],
+    "Breach Rate %",          [Breach Rate %],
+    "Units Shipped",          [Units Shipped],
+    "Avg Freshness",          [Avg Freshness at Delivery],
+    "Freshness Index",        [Freshness Index],
+    "Waste %",                [Waste %],
+    "Units Ordered",          [Units Ordered],
+    "Units Discarded",        [Units Discarded],
+    "Total Revenue",          [Total Revenue],
+    "Quality Events",         [Quality Events],
+    "Recall Events",          [Recall Events],
+    "Avg Time to Trace hrs",  [Avg Time to Trace (hrs)],
+    "Units Affected",         [Units Affected],
+    "Breach Readings",        [Breach Readings],
+    "Max Temp",               [Max Temp Recorded (F)]
+)
+
+// Time-intelligence checks: run these two separately.
+EVALUATE
+SUMMARIZECOLUMNS (
+    DimDate[Year],
+    FILTER ( VALUES ( DimDate[Year] ), DimDate[Year] IN { 2024, 2025 } ),
+    "Waste %", [Waste %],
+    "Waste % PY", [Waste % PY],
+    "YoY (pp)", [YoY Waste Change (pp)]
+)
+ORDER BY DimDate[Year]
+
+EVALUATE
+CALCULATETABLE (
+    ROW ( "Breach Rate % (7D)", [Breach Rate % (7D)] ),
+    DimDate[Date] = DATE ( 2025, 6, 30 )
+)
