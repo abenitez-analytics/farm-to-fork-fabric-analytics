@@ -1,5 +1,4 @@
 /* ============================================================
-   Taylor Farms Portfolio Project
    AI layer — validation of the Data Agent configuration pack
    RUN IN THE WAREHOUSE (SQL query editor). Synthetic data.
 
