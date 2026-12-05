@@ -1,21 +1,14 @@
 // ============================================================
-// Taylor Farms Portfolio Project
 // 09 — Measures for the Traceability & Quality page (page 3)
 //
-// BEFORE YOU ADD THESE: add the table dbo.LotGenealogy to the semantic model
-// (Edit tables) and create ONE relationship:
-//     LotGenealogy[LotKey]  ->  FactHarvestLot[LotKey]     many-to-one, single direction
-// Why it is safe: LotGenealogy is only on the "many" end and has no other links,
-// so there is still exactly one filter path to every table (no ambiguity).
-// Why it helps: selecting a lot on FactHarvestLot[LotID] (e.g. by clicking a row in the
-// events table) now filters the lot's trace rows in LotGenealogy.
+// BEFORE WE ADD THESE WE ADD THE TABLE dbo.LotGenealogy TO THE SEMANTIC MODEL.
 // ============================================================
 
 
 // ---- Home table: FactQualityEvent ----------------------------
 // (Quality Events, Recall Events, Avg Time to Trace (hrs), Units Affected are in 06.)
 
-// Slowest trace among the events in the current filter. Format: Whole number.
+// Slowest trace among the events in the current filter. 
 Max Time to Trace (hrs) =
 MAXX (
     FactQualityEvent,
@@ -28,7 +21,6 @@ Trace Target (hrs) = 24
 
 // Share of events whose lot was fully traced within the target.
 // FILTER keeps only events with (hours <= target); COUNTROWS counts them.
-// Format: Percentage, 1 decimal.
 Traced Within Target % =
 DIVIDE (
     COUNTROWS (
@@ -44,7 +36,6 @@ DIVIDE (
 // Units that actually shipped from the lots involved in the events, taken from the
 // genealogy table. TREATAS says: "treat the lots found in FactQualityEvent as a filter on
 // LotGenealogy[LotKey]". Works at any level (total, per year, per event row).
-// Format: Whole number with thousands separator.
 Units Traced (Shipped) =
 CALCULATE (
     SUM ( LotGenealogy[QuantityShippedUnits] ),
@@ -52,7 +43,7 @@ CALCULATE (
 )
 
 // Reported units affected vs what the genealogy can trace. Below 100% means the event
-// record claims more units than the lot ever shipped. Format: Percentage, 1 decimal.
+// record claims more units than the lot ever shipped.
 Reported vs Traced Units % = DIVIDE ( [Units Traced (Shipped)], [Units Affected] )
 
 // How many events report MORE affected units than the lot shipped. For each event row,
