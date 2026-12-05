@@ -1,5 +1,4 @@
 // ============================================================
-// Taylor Farms Portfolio Project
 // 07 — Extra measures for the report (KPI context, targets, colours)
 // Add AFTER 06_measures.dax. One measure at a time, on the home table shown.
 // ============================================================
@@ -7,10 +6,10 @@
 // ---- Home table: FactShipmentEnriched ------------------------
 
 // A business target. ILLUSTRATIVE (synthetic project): change it in one place
-// and every card, colour and chart that uses it follows. Format: Percentage, 0 decimals.
+// and every card, colour and chart that uses it follows. 
 Compliance Target = 0.95
 
-// Percentage points above (+) or below (-) the target. Format: Decimal, 2 places.
+// Percentage points above (+) or below (-) the target.
 Compliance vs Target (pp) = ( [Cold Chain Compliance %] - [Compliance Target] ) * 100
 
 // Same measure, one year earlier. SAMEPERIODLASTYEAR shifts the date filter by 1 year.
@@ -19,7 +18,7 @@ CALCULATE ( [Cold Chain Compliance %], SAMEPERIODLASTYEAR ( DimDate[Date] ) )
 
 // Year-over-year change in percentage points. Only shown when exactly ONE year is
 // selected: with several years the "prior period" would be a partial, misleading
-// overlap, so we return BLANK instead of a wrong number. Format: Decimal, 2 places.
+// overlap, so we return BLANK instead of a wrong number.
 Compliance YoY (pp) =
 IF (
     HASONEVALUE ( DimDate[Year] ) && NOT ISBLANK ( [Compliance % PY] ),
@@ -47,7 +46,7 @@ Selected Period = SELECTEDVALUE ( DimDate[Year], "2024 – 2025" ) & ""
 Total Revenue PY =
 CALCULATE ( [Total Revenue], SAMEPERIODLASTYEAR ( DimDate[Date] ) )
 
-// Format: Percentage, 1 decimal. Same single-year guard as above.
+// 
 Revenue YoY % =
 IF (
     HASONEVALUE ( DimDate[Year] ) && NOT ISBLANK ( [Total Revenue PY] ),
