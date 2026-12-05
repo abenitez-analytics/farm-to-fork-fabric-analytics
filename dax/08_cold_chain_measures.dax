@@ -1,22 +1,19 @@
 // ============================================================
-// Taylor Farms Portfolio Project
 // 08 — Measures for the Cold Chain page (page 2)
 // Home table for all of them: FactShipmentEnriched
 // ============================================================
 
 // Shipping volume that travelled in shipments with a breach: the product "exposed".
-// Format: Whole number with thousands separator.
 Units in Breach Shipments =
 CALCULATE ( [Units Shipped], FactShipmentEnriched[ColdChainStatus] = "Breach" )
 
 // Highest temperature recorded among the shipments in the current filter.
-// Format: Decimal, 1 place.
 Worst Peak Temp (F) = MAX ( FactShipmentEnriched[PeakTempF] )
 
 // HOW FAR outside the safe range a breach went, in degrees F.
 // For every BREACH shipment: the larger of (peak - product max) and (product min - lowest),
 // never below 0. RELATED reads the product's own limits through the relationship to DimProduct.
-// AVERAGEX averages that per-shipment value. Format: Decimal, 1 place.
+// AVERAGEX averages that per-shipment value. 
 Avg Excursion (F) =
 AVERAGEX (
     FILTER ( FactShipmentEnriched, FactShipmentEnriched[ColdChainStatus] = "Breach" ),
@@ -27,12 +24,11 @@ AVERAGEX (
 
 // Share of ALL breaches that happened in the current selection; useful for tooltips.
 // ALL() removes the filters on the fact so the denominator is every breach.
-// Format: Percentage, 1 decimal.
 Share of All Breaches =
 DIVIDE ( [Breach Shipments], CALCULATE ( [Breach Shipments], ALL ( FactShipmentEnriched ) ) )
 
 // Breach rate of the ENTIRE selection (all trucks, DCs...) ignoring the DC/truck/farm
-// breakdown on a visual: a benchmark line for charts. Format: Percentage, 2 decimals.
+// breakdown on a visual: a benchmark line for charts. 
 Breach Rate % (Overall) =
 CALCULATE (
     [Breach Rate %],
