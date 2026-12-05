@@ -1,8 +1,6 @@
-/* ============================================================
-   Taylor Farms Portfolio Project
-   05 — Power BI model prep: close the date gap + audit every relationship
+/* 05 — Power BI model prep: close the date gap + audit every relationship
    ============================================================
-   RUN THIS IN THE WAREHOUSE (SQL query editor). Run each PART on its own.
+   RUN THIS IN THE WAREHOUSE (SQL query editor).
 
    THE PROBLEM THIS FIXES
    dbo.DimDate ends on 2025-12-31, but production, shipping, delivery,
@@ -13,7 +11,7 @@
    NOT ENFORCED (they are metadata only), so the audit in PART 3 is the
    control that actually checks them.
 
-   (generate_taylor_farms_data.py has been patched to build the same
+   (generate_fresh_food_data.py has been patched to build the same
    longer DimDate, so regenerating the data gives the same result.)
    ============================================================ */
 
