@@ -1,1 +1,143 @@
+// ============================================================
+// Taylor Farms Portfolio Project — Real-Time Cold Chain Queries (v2)
+// Run these in the KQL database (Eventhouse -> KQL database -> KQL
+// queryset). IMPORTANT: Kusto treats a BLANK LINE as the end of a
+// query. So run ONE query at a time, select ALL of its lines, press
+// Run, and never put a blank line inside a query.
+//
+// ASSUMPTION: your table is LiveSensorReadings. If you named it
+// differently in the Eventstream destination, find/replace the name.
+// Business rule (same as DimProduct): safe range is 33-41 °F.
+// ============================================================
 
+
+// ------------------------------------------------------------
+// STEP 0 — Create a typed view of the table (run ONCE)
+// ------------------------------------------------------------
+// Eventstream stored TimestampUTC as a string. Rather than touch the
+// raw table, we create a stored function that returns the same rows
+// plus EventTime, a real datetime. todatetime() parses ISO 8601 text
+// such as 2026-11-07T21:32:10.123456+00:00.
+// A line starting with "." is a CONTROL COMMAND (it changes the
+// database) as opposed to a query (which only reads).
+.create-or-alter function SensorReadingsTyped() {
+    LiveSensorReadings
+    | extend EventTime = todatetime(TimestampUTC)
+}
+
+
+// ------------------------------------------------------------
+// QUERY 1 — Sanity check: what did we actually ingest?
+// ------------------------------------------------------------
+// Row count, number of trucks, first and last reading time.
+SensorReadingsTyped()
+| summarize
+    Rows      = count(),
+    Trucks    = dcount(TruckID),
+    FirstSeen = min(EventTime),
+    LastSeen  = max(EventTime)
+
+
+// ------------------------------------------------------------
+// QUERY 2 — Confirm the types of the typed view
+// ------------------------------------------------------------
+// EventTime should now say "datetime".
+SensorReadingsTyped()
+| getschema
+
+
+// ------------------------------------------------------------
+// QUERY 3 — Latest reading per truck (the "live status board")
+// ------------------------------------------------------------
+// arg_max(EventTime, *) keeps, for each TruckID, the one row with the
+// newest EventTime ("*" = keep all the other columns from that row).
+// Status is "BREACH" when the temp is outside 33-41 °F, else "OK".
+SensorReadingsTyped()
+| summarize arg_max(EventTime, *) by TruckID
+| extend Status = iff(TempF > 41.0 or TempF < 33.0, "BREACH", "OK")
+| project TruckID, ShipmentID, EventTime, TempF, HumidityPct, Status
+| order by Status asc, TruckID asc
+
+
+// ------------------------------------------------------------
+// QUERY 4 — Every individual out-of-range reading
+// ------------------------------------------------------------
+SensorReadingsTyped()
+| where TempF > 41.0 or TempF < 33.0
+| project EventTime, TruckID, ShipmentID, TempF
+| order by EventTime desc
+
+
+// ------------------------------------------------------------
+// QUERY 5 — Breach EPISODES per truck (not readings)
+// ------------------------------------------------------------
+// An episode = one continuous run of out-of-range readings on one
+// truck (one incident). We count an episode only at its START: a
+// reading that is out of range while the previous reading of the
+// same truck was fine.
+//   sort ...       groups each truck's rows together, oldest first
+//                  (prev() looks at the row directly above)
+//   prev(x)        value of x on the previous row
+//   iff(prev(TruckID) == TruckID, ...) stops us comparing against a
+//                  DIFFERENT truck's last reading
+SensorReadingsTyped()
+| extend IsBreach = TempF > 41.0 or TempF < 33.0
+| sort by TruckID asc, EventTime asc
+| extend PrevBreach = iff(prev(TruckID) == TruckID, prev(IsBreach), false)
+| where IsBreach and not(PrevBreach)
+| summarize Episodes = count(), FirstEpisode = min(EventTime) by TruckID
+| order by Episodes desc
+
+
+// ------------------------------------------------------------
+// QUERY 6 — Cold chain compliance % (real-time version of the KPI)
+// ------------------------------------------------------------
+// Returns ONE column so a Stat tile shows the percentage, not a count.
+// countif(condition) counts only the rows meeting the condition.
+// Compliance = in-range readings / all readings.
+SensorReadingsTyped()
+| summarize Total = count(), InRange = countif(TempF >= 33.0 and TempF <= 41.0)
+| project CompliancePct = round(100.0 * InRange / Total, 2)
+
+
+// ------------------------------------------------------------
+// QUERY 7 — Temperature over time, last 10 minutes (live chart)
+// ------------------------------------------------------------
+// Select ALL lines and run; no blank lines inside the query.
+// toscalar(...) finds the newest reading time in the table, so the
+// 10-minute window is anchored to the data, not the clock (it still
+// works after the producer is stopped; ago(10m) would return nothing).
+// bin(EventTime, 10s) groups readings into 10-second buckets;
+// avg(TempF) by TruckID gives one line per truck; render draws it.
+SensorReadingsTyped()
+| where EventTime > toscalar(SensorReadingsTyped() | summarize max(EventTime)) - 10m
+| summarize AvgTempF = avg(TempF) by TruckID, bin(EventTime, 10s)
+| render timechart
+
+
+// ------------------------------------------------------------
+// QUERY 8 — Trucks in breach RIGHT NOW (latest reading only)
+// ------------------------------------------------------------
+// Empty result = every truck's most recent reading is in range.
+SensorReadingsTyped()
+| summarize arg_max(EventTime, *) by TruckID
+| where TempF > 41.0 or TempF < 33.0
+| project EventTime, TruckID, ShipmentID, TempF
+
+
+// ------------------------------------------------------------
+// QUERY 9 — Alert query: SUSTAINED breaches in the last 2 minutes
+// ------------------------------------------------------------
+// Only meaningful while the producer is RUNNING (ago() uses the real
+// clock). One row per truck/shipment incident. The rule lives HERE, so
+// the alert condition is simply "tile returns any row".
+// BadReadings >= 5 filters out single-reading blips (door open, sensor
+// glitch). Real-world equivalent: "above 41 F for more than N minutes";
+// scaled down because our simulated faults last 30-60 seconds.
+// Tune the 5 up for fewer alerts, down for more sensitivity.
+SensorReadingsTyped()
+| where EventTime > ago(2m)
+| where TempF > 41.0 or TempF < 33.0
+| summarize BadReadings = count(), PeakTempF = max(TempF), FirstBad = min(EventTime), LastBad = max(EventTime) by TruckID, ShipmentID
+| where BadReadings >= 5
+| order by PeakTempF desc
