@@ -1,5 +1,5 @@
 /* ============================================================
-   Taylor Farms Portfolio Project — Warehouse Schema (Gold layer)
+   — Warehouse Schema (Gold layer)
    CORRECTED VERSION
    ============================================================
    Fabric Warehouse does NOT allow PRIMARY KEY / FOREIGN KEY /
@@ -13,15 +13,11 @@
      2. ALTER TABLE ... ADD CONSTRAINT ... (run after ALL tables exist,
         since foreign keys reference other tables)
 
-   Reminder: NOT ENFORCED still means these constraints are
-   metadata only — Fabric Warehouse does not reject bad inserts
-   because of them. They exist for the query optimizer and for
-   Power BI / the Fabric Data Agent to read your model's shape.
    ============================================================ */
 
 
 /* ------------------------------------------------------------
-   PART 1 — CREATE TABLES (columns only, no constraints)
+   — CREATE TABLES (columns only, no constraints)
    ------------------------------------------------------------ */
 
 CREATE TABLE DimDate (
@@ -142,7 +138,7 @@ CREATE TABLE FactSales (
 
 
 /* ------------------------------------------------------------
-   PART 2 — ADD PRIMARY KEY CONSTRAINTS
+    — ADD PRIMARY KEY CONSTRAINTS
    Run this only after every CREATE TABLE above has succeeded.
    ------------------------------------------------------------ */
 
@@ -162,7 +158,7 @@ ALTER TABLE FactSales              ADD CONSTRAINT PK_FactSales PRIMARY KEY NONCL
 
 
 /* ------------------------------------------------------------
-   PART 3 — ADD FOREIGN KEY CONSTRAINTS
+   — ADD FOREIGN KEY CONSTRAINTS
    These reference other tables, so they must come after every
    table (and every PK, which a FK must point to) already exists.
    ------------------------------------------------------------ */
