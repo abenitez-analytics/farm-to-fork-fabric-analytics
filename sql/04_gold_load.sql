@@ -1,15 +1,11 @@
-/* ============================================================
-   Taylor Farms Portfolio Project
+/* 
    04 — Gold load: bring the Silver tables into the Warehouse
    ============================================================
-   RUN THIS IN THE WAREHOUSE (SQL query editor), NOT in the Lakehouse.
-
-   WHY SQL INSIDE THE WAREHOUSE (and not another Copy job)?
+   
    A Warehouse can read Lakehouse tables in the same workspace directly,
    using a three-part name: lakehouse.schema.table. So we can build Gold
    tables with CREATE TABLE ... AS SELECT (CTAS):
-     - no Copy job per table, and no DECIMAL-vs-FLOAT type fights like the
-       one we hit earlier (CTAS takes the types from the query);
+
      - joins to the existing Warehouse tables happen in the same statement;
      - we wrap it in a stored procedure, so a pipeline can run it later
        with one activity.
@@ -25,8 +21,7 @@
                                questions in plain English.
 
    NOT LOADED, ON PURPOSE: silver.sales_waste. dbo.FactSales already holds
-   every column needed, and Waste % will be a DAX measure (that is the
-   point of the DAX part of the project).
+   every column needed, and Waste % will be a DAX measure.
 
    BEFORE YOU RUN: the Lakehouse SQL endpoint can take a minute or two to
    notice tables that a notebook just wrote. If STEP 1 says the table is not
@@ -35,7 +30,7 @@
 
 
 /* ------------------------------------------------------------
-   STEP 1 — Can the Warehouse see the Silver tables?
+   Can the Warehouse see the Silver tables?
    Run each SELECT alone. Expect rows back (5,965 shipments).
    ------------------------------------------------------------ */
 SELECT TOP 5 * FROM fresh_lakehouse.silver.lot_genealogy;
@@ -44,7 +39,7 @@ SELECT TOP 5 * FROM fresh_lakehouse.silver.shipment_freshness;
 
 
 /* ------------------------------------------------------------
-   STEP 2 — The refresh procedure
+   The refresh procedure
    Drop-and-rebuild keeps it simple and safe to re-run (idempotent).
    Select the whole CREATE OR ALTER PROCEDURE block and run it once.
    ------------------------------------------------------------ */
@@ -152,13 +147,13 @@ END;
 
 
 /* ------------------------------------------------------------
-   STEP 3 — Run it
+   — Run it
    ------------------------------------------------------------ */
 EXEC dbo.usp_refresh_gold;
 
 
 /* ------------------------------------------------------------
-   STEP 4 — Verify (run each alone and compare with the expected value)
+   — Verify (run each alone and compare with the expected value)
    ------------------------------------------------------------ */
 
 -- 4a) Row counts. Expected: 5,965 and 5,965.
