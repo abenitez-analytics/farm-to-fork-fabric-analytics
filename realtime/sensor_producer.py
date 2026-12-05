@@ -1,5 +1,4 @@
 """
-Taylor Farms Portfolio Project — Live Cold Chain Sensor Producer
 =================================================================
 Simulates refrigerated trucks sending temperature/humidity readings in
 real time to a Microsoft Fabric Eventstream (Custom Endpoint), which
@@ -9,11 +8,6 @@ Each event is one JSON message:
     {"TruckID": "TRK-007", "ShipmentID": "SHIP-004211",
      "TimestampUTC": "2026-10-24T15:41:07.123456+00:00",
      "TempF": 37.4, "HumidityPct": 91.8}
-
-Note: we do NOT send an "IsBreach" flag. Real sensors only report
-measurements; deciding what counts as a breach is business logic, and
-we'll do that downstream in KQL. That keeps the rule changeable in one
-place instead of baked into the data.
 
 Usage:
     python sensor_producer.py --dry-run          # prints events, sends nothing
@@ -30,7 +24,7 @@ import time
 from datetime import datetime, timezone
 
 # ----------------------------------------------------------------------
-# STEP 0: Business constants
+# Business constants
 # ----------------------------------------------------------------------
 # Same safe range we used in DimProduct (MinTempF / MaxTempF), so the
 # real-time layer and the historical warehouse agree on what "breach"
@@ -47,7 +41,7 @@ DEFAULT_FAULT_PROB = 0.002
 
 
 # ----------------------------------------------------------------------
-# STEP 1: One simulated truck
+# One simulated truck
 # ----------------------------------------------------------------------
 class Truck:
     """Holds the state of one truck so readings evolve smoothly over time
@@ -95,7 +89,7 @@ class Truck:
 
 
 # ----------------------------------------------------------------------
-# STEP 2: Sending to Fabric
+# Sending to Fabric
 # ----------------------------------------------------------------------
 def build_sender(dry_run: bool):
     """Return (send_function, close_function).
@@ -142,7 +136,7 @@ def build_sender(dry_run: bool):
 
 
 # ----------------------------------------------------------------------
-# STEP 3: Main loop
+# Main loop
 # ----------------------------------------------------------------------
 def main():
     parser = argparse.ArgumentParser(description="Simulated cold chain sensor stream")
