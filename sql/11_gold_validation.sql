@@ -1,6 +1,4 @@
-/* ============================================================
-   Taylor Farms Portfolio Project
-   11 — Gold validation gate for the pipeline
+/* 11 — Gold validation gate for the pipeline
    RUN IN THE WAREHOUSE (SQL query editor). Synthetic data.
 
    WHAT IT DOES
@@ -15,11 +13,9 @@
    If ANY check fails the procedure raises an error with a message that lists
    what failed, so the pipeline activity (and the pipeline) FAILS.
    If everything is fine it returns one row: 'Gold validation passed'.
-   HOW TO RUN: select the whole CREATE OR ALTER block and run it once (STEP 1),
-   then run the EXEC line alone (STEP 2). The editor has no GO separator.
    ============================================================ */
 
-/* STEP 1 */
+/* 1 */
 CREATE OR ALTER PROCEDURE dbo.usp_validate_gold
 AS
 BEGIN
@@ -86,6 +82,6 @@ BEGIN
     SELECT 'Gold validation passed' AS Result;
 END;
 
-/* STEP 2 — run this line ALONE, after the procedure exists.
+/* 2 — run this line ALONE, after the procedure exists.
    Expected: one row, 'Gold validation passed'. */
 EXEC dbo.usp_validate_gold;
